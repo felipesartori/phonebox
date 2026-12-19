@@ -30,9 +30,10 @@ internal static class CursorQuota
             using var doc = JsonDocument.Parse(Convert.FromBase64String(payload));
             if (doc.RootElement.ValueKind != JsonValueKind.Object
                 || !doc.RootElement.TryGetProperty("exp", out var exp)
-                || exp.ValueKind != JsonValueKind.Number || !exp.TryGetInt64(out var seconds)
-                || seconds is <= 0 or > long.MaxValue / 1000) return null;
-            return seconds * 1000;
+                || exp.ValueKind != JsonValueKind.Number || !exp.TryGetDouble(out var seconds)
+                || !double.IsFinite(seconds) || seconds is <= 0 or > long.MaxValue / 1000) return null;
+            // a fractional exp (1.8e9) is still an expiry: an unknown one would let an expired token go out
+            return (long)Math.Floor(seconds) * 1000;
         }
         catch (Exception ex) when (ex is FormatException or JsonException) { return null; }
     }

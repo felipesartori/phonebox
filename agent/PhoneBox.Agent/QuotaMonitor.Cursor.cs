@@ -39,7 +39,7 @@ public sealed partial class QuotaMonitor
         if (CursorTokenSource is not null) return CursorTokenSource();
 #if !WINDOWS
         if (OperatingSystem.IsMacOS())
-            return Sh.Run("security", "find-generic-password", "-s", CursorQuota.KeychainService, "-w")?.Trim();
+            return Sh.Run("/usr/bin/security", "find-generic-password", "-a", "cursor-user", "-s", CursorQuota.KeychainService, "-w")?.Trim();
 #endif
         // shortcut: macOS Keychain only; Linux/Windows token locations of the Cursor CLI are not read, add them when someone needs them
         return null;
@@ -72,7 +72,8 @@ public sealed partial class QuotaMonitor
         }
         token = token.Trim();
         // The Cursor CLI refreshes its own token; an expired one is waited out here, never sent.
-        if (CursorQuota.TokenExpiry(token) is { } expires && expires <= nowMs)
+        // a minute of margin: a token that expires on the way earns a refusal and a 30-minute wait
+        if (CursorQuota.TokenExpiry(token) is { } expires && expires <= nowMs + 60_000)
         {
             _cursor = KeepCursor(CursorExpiredMessage);
             _cursorNextAt = nowMs + CursorTokenRecheckMs;
@@ -92,7 +93,8 @@ public sealed partial class QuotaMonitor
         else if (refused) { _cursorRefused = print; _cursorRefusedAt = nowMs; _cursorNextAt = nowMs + CursorTokenRecheckMs; }
         else if (retryAfter is { } wait)
         {
-            _cursorNextAt = answeredMs + (long)Math.Clamp(wait.TotalMilliseconds, 0, 3_600_000);
+            // at least a minute: Retry-After 0 (or a past date) must not turn every loop pass into a request
+            _cursorNextAt = answeredMs + (long)Math.Clamp(wait.TotalMilliseconds, 60_000, 3_600_000);
             _cursor = KeepCursor("Cursor is limiting quota checks; trying again at "
                 + DateTimeOffset.FromUnixTimeMilliseconds(_cursorNextAt).ToLocalTime().ToString("HH:mm"));
         }
