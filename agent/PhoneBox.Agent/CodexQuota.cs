@@ -233,6 +233,12 @@ internal static class CodexQuota
             : Prop(credits, "hasCredits").ValueKind == JsonValueKind.False ? "Credits not enabled"
             : Text(credits, "balance") is { } balance && double.TryParse(balance, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && double.IsFinite(value)
                 ? "Credits: " + value.ToString("#,0.##", CultureInfo.InvariantCulture) : null;
+        // the rate-limit resets the account can still use: the count comes even with excludeResetCreditDetails
+        if (Number(Prop(result, "rateLimitResetCredits"), "availableCount") is { } resets && resets >= 0)
+        {
+            var text = "Resets available: " + resets.ToString("0", CultureInfo.InvariantCulture);
+            extra = extra is null ? text : extra + " · " + text;
+        }
         var reached = limits.Any(l => l.Percent >= 100)
             || Prop(rate, "rateLimitReachedType").ValueKind == JsonValueKind.String
             || Prop(rate, "spendControlReached").ValueKind == JsonValueKind.True

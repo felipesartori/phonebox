@@ -75,11 +75,13 @@ export function quotaText(s) {
   const exact = tp(s);
   if (exact !== s) return exact;
   let m;
-  if ((m = /^(.*?) · (.*)$/.exec(s))) return `${quotaText(m[1])} · ${m[2]}`;
+  // every part is translated: "Credits not enabled · Resets available: 0" has two
+  if ((m = /^(.*?) · (.*)$/.exec(s))) return `${quotaText(m[1])} · ${quotaText(m[2])}`;
   if ((m = /^(.*?) \((.*)\)$/.exec(s))) return `${quotaText(m[1])} (${m[2]})`;
   if ((m = /^(\d+(?:\.\d+)?)-hour$/.exec(s))) return tpv('{n}-hour', { n: m[1] });
   if ((m = /^(\d+)-day$/.exec(s))) return tpv('{n}-day', { n: m[1] });
   if ((m = /^Credits: (.*)$/.exec(s))) return tpv('Credits: {n}', { n: m[1] === 'unlimited' ? tp('unlimited') : m[1] });
+  if ((m = /^Resets available: (\d+)$/.exec(s))) return tpv('Resets available: {n}', { n: m[1] });
   if ((m = /^\$(\d+(?:\.\d+)?) left$/.exec(s))) return tpv('${n} left', { n: m[1] });
   if ((m = /^Purchased \$(\d+(?:\.\d+)?)$/.exec(s))) return tpv('Purchased ${n}', { n: m[1] });
   return s;

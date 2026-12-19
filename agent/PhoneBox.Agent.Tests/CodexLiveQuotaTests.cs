@@ -39,6 +39,14 @@ public sealed class CodexLiveQuotaTests
     }
 
     [Theory]
+    [InlineData("{\"availableCount\":2,\"credits\":null}", "Credits: 12.5 · Resets available: 2")]
+    [InlineData("{\"availableCount\":0,\"credits\":[]}", "Credits: 12.5 · Resets available: 0")]
+    [InlineData("{\"credits\":null}", "Credits: 12.5")]
+    [InlineData("null", "Credits: 12.5")]
+    public void ShowsTheRateLimitResetsStillAvailable(string resets, string extra) =>
+        Assert.Equal(extra, Parse("{\"rateLimits\":" + Rate + ",\"rateLimitResetCredits\":" + resets + "}").Extra);
+
+    [Theory]
     [InlineData("{}")]
     [InlineData("{\"rateLimits\":{\"primary\":{}}}")]
     [InlineData("{\"rateLimitsByLimitId\":{\"other\":{\"primary\":{\"usedPercent\":20}}}}")]

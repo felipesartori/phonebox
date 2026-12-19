@@ -14662,6 +14662,7 @@
       '{n}-hour': '{n} horas',
       '{n}-day': '{n} dias',
       'Credits: {n}': 'Créditos: {n}',
+      'Resets available: {n}': 'Resets disponíveis: {n}',
       'unlimited': 'ilimitados',
       'Credits not enabled': 'Créditos não ativados',
       'Primary limit': 'Limite principal',
