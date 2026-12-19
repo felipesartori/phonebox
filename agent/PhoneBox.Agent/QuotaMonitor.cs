@@ -20,7 +20,7 @@ public sealed record CodexUsage(string? Model, string? Effort, long? TotalInput,
     long? ContextWindow, long UpdatedAt);
 
 public sealed record QuotaProvider(string Id, string Name, string Plan, IReadOnlyList<QuotaLimit> Limits,
-    string? Extra, long? UpdatedAt, string? Error, CodexUsage? Codex = null, string Source = "local");
+    string? Extra, long? UpdatedAt, string? Error, CodexUsage? Codex = null, string Source = "local", string? Account = null);
 
 /// <summary>
 /// Collects quota usage of AI subscriptions:
@@ -363,8 +363,14 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
             .Where(p => p.Id is not ("claude" or "codex" or "antigravity" or "grok" or "ollama" or "vibe" or "zai" or "minimax" or "opencodego" or "kimi" or "commandcode" or "cline" or "kiro" or "cursor"))
             .Select(p => CodexBar.Select(null, p, now))
             .OfType<QuotaProvider>();
-        return core.Concat(_extraClaudeView).Concat(ExtraCodexView(now)).Concat(_extraAccountView).Concat(extra).Select(p => Rolled(p, now)).ToList();
+        var all = core.Concat(_extraClaudeView).Concat(ExtraCodexView(now)).Concat(_extraAccountView).Concat(extra).Select(p => Rolled(p, now)).ToList();
+        if (config?.Get() is { CodexBar.ShowAccountEmail: true } cfg)
+            for (var i = 0; i < all.Count; i++) all[i] = all[i] with { Account = AccountEmails.For(all[i].Id, cfg) };
+        return all;
     }
+
+    /// <summary>E-mails of the signed-in accounts, read from the tools' own local files (only with codexBar.showAccountEmail).</summary>
+    internal QuotaAccountEmails AccountEmails { get; init; } = new(Home);
 
     /// <summary>A window whose reset time has passed started over: the last reading (kept while the tool is not used) no longer applies.</summary>
     private static QuotaProvider Rolled(QuotaProvider p, long now)
