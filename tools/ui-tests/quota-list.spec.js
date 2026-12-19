@@ -52,7 +52,7 @@ test('the list layout shows every card without rotating or paging', async ({ pag
   await panel(page, 'quotas', { layout: 'list', providers: ['zai'], rotate: true, pageSize: 1 });
   await expect(page.locator('.w-quotas .q-list')).toHaveCount(1);
   await expect(cards(page)).toHaveCount(3);
-  await expect(cards(page).locator('.q-name')).toHaveText(['Z.ai', 'Z.ai · work', 'Z.ai · home']);
+  await expect(cards(page).locator('.q-name')).toHaveText(['Z.ai', 'Z.ai · home', 'Z.ai · work']); // extra accounts follow their base account, by label
   await expect(page.locator('.w-quotas .q-dots')).toHaveCount(0);
 });
 

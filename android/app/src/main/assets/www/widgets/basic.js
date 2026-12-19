@@ -1058,17 +1058,24 @@ W.meters = {
 // A token count, short: 1.2M, 3.4k.
 const quotaTokens = (n) => n == null ? '—' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n);
 
+// Providers grouped by AI in the widget's order, the base account first and its @label extras by name; unknown ones last.
+const quotaBase = (p) => String(p.id || '').split('@')[0];
+function sortQuotaItems(list, want) {
+  const rank = (p) => { const i = want.findIndex((w) => String(w).split('@')[0] === quotaBase(p)); return i < 0 ? want.length : i; };
+  return list.map((p, i) => ({ p, i })).sort((a, b) => rank(a.p) - rank(b.p) || (quotaBase(a.p) !== quotaBase(b.p) ? a.i - b.i : (String(a.p.id).includes('@') - String(b.p.id).includes('@')) || String(a.p.name).localeCompare(String(b.p.name)))).map((x) => x.p);
+}
+
 // The card of one provider, shared by the quotas and CodexBar widgets in both layouts: the layout only changes how the
 // cards are placed, not what a card looks like.
-function quotaCard(p, { flex, sessionDetails }) {
+function quotaCard(p, { flex, sessionDetails, stack }) {
   const limits = Array.isArray(p.limits) ? p.limits : [];
   const st = Q_STYLE[String(p.id || '').split('@')[0]] || { color: '#94a3b8', logo: '●' };
-  const card = h('div', 'q-card' + (limits.length >= 4 ? ' q-card-compact' : ''));
+  const card = h('div', 'q-card' + (limits.length >= 4 ? ' q-card-compact' : '') + (stack ? ' q-stack' : ''));
   card.style.setProperty('--q', document.body.dataset.theme === 'white' ? st.light || 'var(--muted)' : st.color);
   if (flex) card.style.flex = flex;
   card.appendChild(h('div', 'q-head', h('span', 'q-logo', st.logo), h('span', 'q-name', p.name), h('span', 'q-plan', p.id === 'ollama' ? quotaText(p.plan) : p.plan),
-    p.updatedAt ? h('span', 'q-upd', fmtDur(Date.now() - p.updatedAt) + ' ago') : null));
-  const compact = limits.length >= 4;
+    p.updatedAt ? h('span', 'q-upd', fmtDur(Date.now() - p.updatedAt) + ' ago') : null, p.account ? h('span', 'q-acct', p.account) : null));
+  const compact = limits.length >= 4 && !stack;
   const rings = h('div', 'q-rings' + (compact ? ' q-rings-grid' : ''));
   rings.style.setProperty('--n', String(Math.max(1, limits.length)));
   for (const l of limits) {
@@ -1103,7 +1110,7 @@ function quotaRow(p) {
   const row = h('div', 'q-row');
   row.style.setProperty('--q', document.body.dataset.theme === 'white' ? st.light || 'var(--muted)' : st.color);
   const who = h('div', 'q-row-who', h('div', 'q-row-title', h('span', 'q-logo', st.logo), h('span', 'q-name', p.name), h('span', 'q-plan', p.id === 'ollama' ? quotaText(p.plan) : p.plan)),
-    p.updatedAt ? h('div', 'q-upd', fmtDur(Date.now() - p.updatedAt) + ' ago') : null);
+    p.updatedAt ? h('div', 'q-upd', fmtDur(Date.now() - p.updatedAt) + ' ago') : null, p.account ? h('div', 'q-acct', p.account) : null);
   const bars = h('div', 'q-row-limits');
   for (const l of limits) {
     const pace = paceInfo(l);
@@ -1171,7 +1178,7 @@ W.quotas = {
 
     const getItems = () => {
       const want = getProviders();
-      const items = quotaProviders().filter((p) => quotaWanted(want, p.id));
+      const items = sortQuotaItems(quotaProviders().filter((p) => quotaWanted(want, p.id)), want);
       if (isOverviewEnabled() && D.quotas?.overview) {
         return [{ id: '__overview__', isOverview: true, overview: D.quotas.overview }, ...items];
       }
@@ -1231,12 +1238,8 @@ W.quotas = {
       if (!list.length) { grid.appendChild(h('div', 'empty', want.length ? tp('Quota data is unavailable for the selected providers') : tp('No quota providers enabled'))); return; }
 
       if (isCompact) {
-        // grouped by provider in the widget's order, the base account first and its extra accounts by name
-        const baseOf = (p) => String(p.id || '').split('@')[0];
-        const rank = (p) => { const i = want.findIndex((w) => String(w).split('@')[0] === baseOf(p)); return i < 0 ? want.length : i; };
-        const rows = list.filter((p) => !p.isOverview).map((p, i) => ({ p, i }));
-        rows.sort((a, b) => rank(a.p) - rank(b.p) || (baseOf(a.p) !== baseOf(b.p) ? a.i - b.i : (String(a.p.id).includes('@') - String(b.p.id).includes('@')) || String(a.p.name).localeCompare(String(b.p.name))));
-        for (const { p } of rows) grid.appendChild(quotaRow(p));
+        const rows = sortQuotaItems(list.filter((p) => !p.isOverview), want);
+        for (const p of rows) grid.appendChild(quotaRow(p));
         grid.scrollTop = top;
         return;
       }
@@ -1268,7 +1271,7 @@ W.quotas = {
           grid.appendChild(renderOverviewCard(p.overview, needsPaging && ps === 2 ? '1 1 0' : '1.5'));
           continue;
         }
-        grid.appendChild(quotaCard(p, { flex: needsPaging && ps === 2 ? '1 1 0' : String(Math.max(1, (p.limits || []).length) + 0.3), sessionDetails: isSessionDetailsEnabled() }));
+        grid.appendChild(quotaCard(p, { flex: !needsPaging || ps === 2 ? '1 1 0' : String(Math.max(1, (p.limits || []).length) + 0.3), stack: !needsPaging, sessionDetails: isSessionDetailsEnabled() }));
       }
 
       if (needsPaging) {
