@@ -1096,6 +1096,33 @@ function quotaCard(p, { flex, sessionDetails }) {
   return card;
 }
 
+// One row of the compact layout: an account with its limits as bars side by side, so many accounts fit at once.
+function quotaRow(p) {
+  const limits = (Array.isArray(p.limits) ? p.limits : []).slice(0, 3);
+  const st = Q_STYLE[String(p.id || '').split('@')[0]] || { color: '#94a3b8', logo: '●' };
+  const row = h('div', 'q-row');
+  row.style.setProperty('--q', document.body.dataset.theme === 'white' ? st.light || 'var(--muted)' : st.color);
+  const who = h('div', 'q-row-who', h('div', 'q-row-title', h('span', 'q-logo', st.logo), h('span', 'q-name', p.name), h('span', 'q-plan', p.id === 'ollama' ? quotaText(p.plan) : p.plan)),
+    p.updatedAt ? h('div', 'q-upd', fmtDur(Date.now() - p.updatedAt) + ' ago') : null);
+  const bars = h('div', 'q-row-limits');
+  for (const l of limits) {
+    const pace = paceInfo(l);
+    const fill = h('i');
+    fill.style.width = Math.max(0, Math.min(100, l.percent)) + '%';
+    if (l.percent >= 95 || l.severity === 'critical') fill.style.background = 'var(--err)';
+    else if (l.percent >= 80 || l.severity === 'warning') fill.style.background = 'var(--warn)';
+    const bar = h('div', 'q-c-bar', fill);
+    if (pace) { const tick = h('b'); tick.style.left = Math.round(pace.elapsed * 100) + '%'; bar.append(tick); }
+    bars.append(h('div', 'q-c-lim', h('div', 'q-c-top', h('span', 'q-label', quotaText(l.label)), h('span', 'q-pct', String(Math.round(l.percent)), h('small', null, '%'))),
+      bar, h('div', 'q-reset', fmtReset(l.resetsAt) || quotaText(l.resetDescription) || '')));
+  }
+  if (!limits.length) bars.append(h('div', 'q-reset', tp('No data')));
+  row.append(who, bars);
+  const extra = quotaText(p.extra);
+  row.append(h('div', 'q-row-note', extra ? h('span', p.extra.startsWith('Limit reached') ? 'q-alert' : null, extra) : null, p.error ? h('span', 'q-err', p.error) : null)); // always there: it keeps the bars of every row in line
+  return row;
+}
+
 W.quotas = {
   needs: ['quotas', 'tick'],
   /**
@@ -1104,7 +1131,9 @@ W.quotas = {
   create(box, { o }) {
     // "list" puts every card in one scrolling list instead of the rotating grid of cards
     const isList = o.layout === 'list';
-    const grid = h('div', isList ? 'q-list' : 'q-grid', h('div', 'empty', tp('Quota data arrives once the computer is connected.')));
+    // "compact" is one row per account (several accounts of every provider readable at once)
+    const isCompact = o.layout === 'compact';
+    const grid = h('div', isCompact ? 'q-compact' : isList ? 'q-list' : 'q-grid', h('div', 'empty', tp('Quota data arrives once the computer is connected.')));
     box.append(grid);
     let last = 0;
     let offset = 0;
@@ -1197,9 +1226,20 @@ W.quotas = {
       if (!D.quotas) return;
       const want = getProviders();
       const list = getItems();
-      const top = isList ? grid.scrollTop : 0; // a list redraw (the tick every 30 s) keeps the place in it
+      const top = isList || isCompact ? grid.scrollTop : 0; // a list redraw (the tick every 30 s) keeps the place in it
       grid.replaceChildren();
       if (!list.length) { grid.appendChild(h('div', 'empty', want.length ? tp('Quota data is unavailable for the selected providers') : tp('No quota providers enabled'))); return; }
+
+      if (isCompact) {
+        // grouped by provider in the widget's order, the base account first and its extra accounts by name
+        const baseOf = (p) => String(p.id || '').split('@')[0];
+        const rank = (p) => { const i = want.findIndex((w) => String(w).split('@')[0] === baseOf(p)); return i < 0 ? want.length : i; };
+        const rows = list.filter((p) => !p.isOverview).map((p, i) => ({ p, i }));
+        rows.sort((a, b) => rank(a.p) - rank(b.p) || (baseOf(a.p) !== baseOf(b.p) ? a.i - b.i : (String(a.p.id).includes('@') - String(b.p.id).includes('@')) || String(a.p.name).localeCompare(String(b.p.name))));
+        for (const { p } of rows) grid.appendChild(quotaRow(p));
+        grid.scrollTop = top;
+        return;
+      }
 
       if (isList) {
         // the list never rotates and never pages: every card is in it, in the providers' order
@@ -1249,7 +1289,7 @@ W.quotas = {
     };
 
     grid.onclick = () => {
-      if (isList) return;
+      if (isList || isCompact) return;
       const ps = getPageSize();
       const list = getItems();
       if (ps > 0 && list.length > ps) {
