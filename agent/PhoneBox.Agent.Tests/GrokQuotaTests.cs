@@ -239,7 +239,7 @@ public sealed class GrokQuotaTests : IDisposable
     public void SavedGrokStaysAndAnUnknownProviderDoesNot()
     {
         var path = Path.Combine(_root, "config.json");
-        File.WriteAllText(path, """{"codexBar":{"providers":["claude","grok","cursor"]}}""");
+        File.WriteAllText(path, """{"codexBar":{"providers":["claude","grok","bogus"]}}""");
         var saved = new ConfigStore(path).Get().CodexBar.Providers;
         Assert.Equal(["claude", "grok"], saved);
 

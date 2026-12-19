@@ -42,6 +42,8 @@ public sealed record QuotaProvider(string Id, string Name, string Plan, IReadOnl
 ///    wrote it: no request, no key, nothing sent anywhere.
 ///  - Cline: api.cline.bot/api/v1 with the bearer of the Cline CLI sign-in on this computer, only while a page shows
 ///    Cline quotas. The token is only read and never refreshed; the Cline CLI refreshes it itself.
+///  - Cursor: api2.cursor.sh with the access token of the Cursor CLI sign-in (macOS Keychain), only while a page shows
+///    Cursor quotas. The token is only read and never refreshed; the Cursor CLI refreshes it itself.
 ///  - Kiro: the usage answer the Kiro IDE writes to its own client log (q-client.log) about once an hour while it
 ///    runs, read as it is: no request, no token, nothing sent anywhere.
 /// </summary>
@@ -332,7 +334,7 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
     internal IReadOnlyList<QuotaProvider> Snapshot(long now)
     {
         var external = _external;
-        var core = new[] { "claude", "codex", "antigravity", "grok", "ollama", "vibe", "zai", "minimax", "opencodego", "kimi", "commandcode", "cline", "kiro" }
+        var core = new[] { "claude", "codex", "antigravity", "grok", "ollama", "vibe", "zai", "minimax", "opencodego", "kimi", "commandcode", "cline", "kiro", "cursor" }
             .Select(id => id switch
             {
                 "codex" => CodexSnapshot(now, external.FirstOrDefault(p => p.Id == id)),
@@ -352,12 +354,13 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
                 "cline" => GrokSelect(IsClineEnabled() ? _cline : null, external.FirstOrDefault(p => p.Id == id), now),
                 // read from the Kiro IDE's own log; a CodexBar answer for Kiro still wins while it is fresh
                 "kiro" => CodexBar.Select(IsKiroEnabled() ? _kiro : null, external.FirstOrDefault(p => p.Id == id), now),
+                "cursor" => CodexBar.Select(IsCursorEnabled() ? _cursor : null, external.FirstOrDefault(p => p.Id == id), now),
                 "antigravity" => AntigravitySelect(_antigravity, external.FirstOrDefault(p => p.Id == id), now),
                 _ => CodexBar.Select(null, external.FirstOrDefault(p => p.Id == id), now),
             })
             .OfType<QuotaProvider>();
         var extra = external
-            .Where(p => p.Id is not ("claude" or "codex" or "antigravity" or "grok" or "ollama" or "vibe" or "zai" or "minimax" or "opencodego" or "kimi" or "commandcode" or "cline" or "kiro"))
+            .Where(p => p.Id is not ("claude" or "codex" or "antigravity" or "grok" or "ollama" or "vibe" or "zai" or "minimax" or "opencodego" or "kimi" or "commandcode" or "cline" or "kiro" or "cursor"))
             .Select(p => CodexBar.Select(null, p, now))
             .OfType<QuotaProvider>();
         return core.Concat(_extraClaudeView).Concat(ExtraCodexView(now)).Concat(_extraAccountView).Concat(extra).Select(p => Rolled(p, now)).ToList();
@@ -636,6 +639,9 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
             try { await ClineTickAsync(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), ct); }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch (Exception ex) { log.LogWarning("cline quota: {Msg}", ex.Message); }
+            try { await CursorTickAsync(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), ct); }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
+            catch (Exception ex) { log.LogWarning("cursor quota: {Msg}", ex.Message); }
             try { await KiroTickAsync(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), ct); }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch (Exception ex) { log.LogWarning("kiro quota: {Msg}", ex.Message); }
