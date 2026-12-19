@@ -847,6 +847,7 @@ body[data-theme="white"] .q-c-bar { background: rgba(0, 0, 0, .1); }
 .q-foot > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* narrow cards shown all at once: the footer wraps to two lines, so "Credits not enabled · Resets available: 0" stays readable */
 .q-stack .q-foot > :first-child { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.q-row-sub { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; overflow: hidden; }
 .q-details { flex: none; display: grid; gap: 2px; padding: 5px 0; margin-top: 6px; border-top: 1px solid var(--line); font-size: 10.5px; font-size: clamp(10.5px, calc(5px + 1.5cqmin), 14px); min-width: 0; }
 .q-detail { display: flex; justify-content: space-between; gap: 6px; min-width: 0; color: var(--muted); }
 .q-detail strong { color: var(--text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

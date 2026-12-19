@@ -1109,8 +1109,10 @@ function quotaRow(p) {
   const st = Q_STYLE[String(p.id || '').split('@')[0]] || { color: '#94a3b8', logo: '●' };
   const row = h('div', 'q-row');
   row.style.setProperty('--q', document.body.dataset.theme === 'white' ? st.light || 'var(--muted)' : st.color);
-  const who = h('div', 'q-row-who', h('div', 'q-row-title', h('span', 'q-logo', st.logo), h('span', 'q-name', p.name), h('span', 'q-plan', p.id === 'ollama' ? quotaText(p.plan) : p.plan)),
-    p.updatedAt ? h('div', 'q-upd', fmtDur(Date.now() - p.updatedAt) + ' ago') : null, p.account ? h('div', 'q-acct', p.account) : null);
+  // the name gets the whole first line; the plan goes beside the age, so "Claude · claude1" is not cut to "C..."
+  const who = h('div', 'q-row-who', h('div', 'q-row-title', h('span', 'q-logo', st.logo), h('span', 'q-name', p.name)),
+    h('div', 'q-row-sub', h('span', 'q-plan', p.id === 'ollama' ? quotaText(p.plan) : p.plan), p.updatedAt ? h('span', 'q-upd', fmtDur(Date.now() - p.updatedAt) + ' ago') : null),
+    p.account ? h('div', 'q-acct', p.account) : null);
   const bars = h('div', 'q-row-limits');
   for (const l of limits) {
     const pace = paceInfo(l);
